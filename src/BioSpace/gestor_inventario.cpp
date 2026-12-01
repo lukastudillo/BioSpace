@@ -5,267 +5,163 @@
 
 using namespace std;
 
-GestorInventario::GestorInventario() {
-    maxPlantas = 5;
+GestorInventario::GestorInventario(int capacidadInicial) {
+    capacidad = capacidadInicial > 0 ? capacidadInicial : 5;
     cantidad = 0;
-    diasTotales = 0;
-    lista = new Planta*[maxPlantas];
-    for (int i = 0; i < maxPlantas; i++) {
-        lista[i] = nullptr;
+    plantas = new Planta*[capacidad];
+    for (int i = 0; i < capacidad; ++i) {
+        plantas[i] = nullptr;
     }
 }
 
 GestorInventario::~GestorInventario() {
-    borrarMemoria();
-    delete[] lista;
-}
-
-void GestorInventario::borrarMemoria() {
-    for (int i = 0; i < cantidad; i++) {
-        if (lista[i] != nullptr) {
-            delete lista[i];
-            lista[i] = nullptr;
+    for (int i = 0; i < cantidad; ++i) {
+        if (plantas[i] != nullptr) {
+            delete plantas[i];
+            plantas[i] = nullptr;
         }
     }
-    cantidad = 0;
+    delete[] plantas;
+    plantas = nullptr;
 }
 
+void GestorInventario::redimensionar() {
+    int nuevaCapacidad = capacidad * 2;
+    Planta** nuevoArreglo = new Planta*[nuevaCapacidad];
 
-void GestorInventario::agrandarLista() {
-    int nuevoMax = maxPlantas * 2;
-    Planta** nuevaLista = new Planta*[nuevoMax];
+    for (int i = 0; i < cantidad; ++i) nuevoArreglo[i] = plantas[i];
+    for (int i = cantidad; i < nuevaCapacidad; ++i) nuevoArreglo[i] = nullptr;
 
-    for (int i = 0; i < cantidad; i++) {
-        nuevaLista[i] = lista[i];
-    }
-    for (int i = cantidad; i < nuevoMax; i++) {
-        nuevaLista[i] = nullptr;
-    }
-
-    delete[] lista;
-    lista = nuevaLista;
-    maxPlantas = nuevoMax;
+    delete[] plantas;
+    plantas = nuevoArreglo;
+    capacidad = nuevaCapacidad;
 }
 
-void GestorInventario::agregar(Planta* p, bool guardar) {
-    if (p == nullptr) return;
+bool GestorInventario::agregarPlanta(Planta* nuevaPlanta) {
+    if (nuevaPlanta == nullptr) return false;
+    if (cantidad >= capacidad) redimensionar();
 
-    if (cantidad == maxPlantas) {
-        agrandarLista();
-    }
-
-    lista[cantidad] = p;
+    plantas[cantidad] = nuevaPlanta;
     cantidad++;
-
-    if (guardar) {
-        anotarHistorial("Agregar", p->getNombre() + " (" + p->getEspecie() + ")");
-        guardarCSV();
-    }
+    return true;
 }
 
-void GestorInventario::eliminar(int pos) {
-    if (pos < 0 || pos >= cantidad) {
-        cout << "Numero no valido." << endl;
-        return;
+bool GestorInventario::eliminarPlanta(int indice) {
+    if (indice < 0 || indice >= cantidad) return false;
+
+    delete plantas[indice];
+
+    for (int i = indice; i < cantidad - 1; ++i) {
+        plantas[i] = plantas[i + 1];
     }
-
-    string nom = lista[pos]->getNombre();
-
-
-    delete lista[pos];
-    for (int i = pos; i < cantidad - 1; i++) {
-        lista[i] = lista[i + 1];
-    }
-    lista[cantidad - 1] = nullptr;
+    plantas[cantidad - 1] = nullptr;
     cantidad--;
-
-    cout << "Se elimino la planta " << nom << "." << endl;
-    anotarHistorial("Eliminar", nom);
-    guardarCSV();
+    return true;
 }
 
-Planta* GestorInventario::obtener(int pos) {
-    if (pos >= 0 && pos < cantidad) {
-        return lista[pos];
+bool GestorInventario::modificarHorasLuzPlanta(int indice, float nuevasHoras) {
+    if (indice >= 0 && indice < cantidad && plantas[indice] != nullptr) {
+        plantas[indice]->setHorasLuz(nuevasHoras);
+        return true;
     }
+    return false;
+}
+
+bool GestorInventario::modificarDistanciaPlanta(int indice, float nuevaDistancia) {
+    if (indice >= 0 && indice < cantidad && plantas[indice] != nullptr) {
+        plantas[indice]->setDistanciaVentana(nuevaDistancia);
+        return true;
+    }
+    return false;
+}
+
+Planta* GestorInventario::obtenerPlanta(int indice) const {
+    if (indice >= 0 && indice < cantidad) return plantas[indice];
     return nullptr;
 }
 
-int GestorInventario::getCantidad() {
-    return cantidad;
-}
+int GestorInventario::getCantidad() const { return cantidad; }
+int GestorInventario::getCapacidad() const { return capacidad; }
 
-void GestorInventario::mostrarTodo() {
-    cout << "\n--- Almacen de plantas (" << cantidad << ") ---" << endl;
+void GestorInventario::mostrarInventario() const {
     if (cantidad == 0) {
-        cout << "No tienes plantas agregadas todavia." << endl;
+        cout << "Inventario vacio." << endl;
         return;
     }
-    for (int i = 0; i < cantidad; i++) {
-        lista[i]->mostrarLinea(i + 1);
+    for (int i = 0; i < cantidad; ++i) {
+        cout << i + 1 << ". " << plantas[i]->getNombre() << " (" << plantas[i]->getEspecie() << ")"
+             << " - Humedad: " << plantas[i]->getNivelHumedad() << "%"
+             << " - Luz: " << plantas[i]->getHorasLuz() << "h/dia"
+             << " - Distancia: " << plantas[i]->getDistanciaVentana() << "m";
+        if (plantas[i]->necesitaRiego()) cout << " [RIEGO REQUERIDO]";
+        cout << endl;
     }
 }
 
-void GestorInventario::buscar(string texto) {
-    if (cantidad == 0) {
-        cout << "No hay plantas en el almacen." << endl;
-        return;
+void GestorInventario::simularPasoTiempoTodos(float dias, float factorClima) {
+    if (cantidad == 0) return;
+    for (int i = 0; i < cantidad; ++i) {
+        plantas[i]->simularPasoTiempo(dias, factorClima);
     }
+}
 
-    cout << "\nResultados para: " << texto << endl;
-    int cont = 0;
-    for (int i = 0; i < cantidad; i++) {
-        if (lista[i]->getNombre().find(texto) != string::npos ||
-            lista[i]->getEspecie().find(texto) != string::npos ||
-            lista[i]->getLugar().find(texto) != string::npos ||
-            lista[i]->getLuz().find(texto) != string::npos) {
-            lista[i]->mostrarLinea(i + 1);
-            cont++;
+void GestorInventario::regarPlanta(int indice) {
+    if (indice >= 0 && indice < cantidad) plantas[indice]->regar();
+}
+
+void GestorInventario::regarTodo() {
+    for (int i = 0; i < cantidad; ++i) {
+        if (plantas[i] != nullptr) plantas[i]->regar();
+    }
+}
+bool GestorInventario::guardarEnArchivo(const std::string& ruta) const {
+    ofstream archivo(ruta);
+    if (!archivo.is_open()) return false;
+
+    for (int i = 0; i < cantidad; ++i) {
+        if (plantas[i] != nullptr) {
+            archivo << plantas[i]->getNombre() << "|"
+                    << plantas[i]->getEspecie() << "|"
+                    << plantas[i]->getNivelHumedad() << "|"
+                    << plantas[i]->getUmbralCritico() << "|"
+                    << static_cast<int>(plantas[i]->getOrientacion()) << "|"
+                    << plantas[i]->getHorasLuz() << "|"
+                    << plantas[i]->getDistanciaVentana() << "|"
+                    << plantas[i]->getRutaImagen() << "\n";
         }
     }
-    if (cont == 0) {
-        cout << "No se encontro ninguna planta con ese dato." << endl;
-    }
+    archivo.close();
+    return true;
 }
 
-void GestorInventario::avanzarTiempo(int d) {
-    if (cantidad == 0) {
-        cout << "No hay plantas para simular." << endl;
-        return;
-    }
-    if (d <= 0) {
-        cout << "Los dias tienen que ser mayor a 0." << endl;
-        return;
-    }
-
-    diasTotales = diasTotales + d;
-    cout << "\nPasaron " << d << " dias:" << endl;
-
-    for (int i = 0; i < cantidad; i++) {
-        lista[i]->pasarDias(d);
-    }
-
-    anotarHistorial("Simulacion", "Avance de " + to_string(d) + " dias");
-    guardarCSV();
-}
-
-void GestorInventario::regarUna(int pos) {
-    if (pos >= 0 && pos < cantidad) {
-        lista[pos]->regar();
-        anotarHistorial("Riego", lista[pos]->getNombre());
-        guardarCSV();
-    } else {
-        cout << "Numero de planta incorrecto." << endl;
-    }
-}
-
-void GestorInventario::regarTodas() {
-    if (cantidad == 0) {
-        cout << "No hay plantas para regar." << endl;
-        return;
-    }
-    cout << "\nRegando todo el almacen..." << endl;
-    for (int i = 0; i < cantidad; i++) {
-        lista[i]->regar();
-    }
-    anotarHistorial("Riego total", "Se regaron todas las plantas");
-    guardarCSV();
-}
-
-void GestorInventario::cambiarFoto(int pos, string nuevaFoto) {
-    if (pos >= 0 && pos < cantidad) {
-        lista[pos]->setFoto(nuevaFoto);
-        cout << "Foto cambiada a: " << lista[pos]->getFoto() << endl;
-        guardarCSV();
-    } else {
-        cout << "Numero de planta incorrecto." << endl;
-    }
-}
-
-void GestorInventario::guardarCSV() {
-    ofstream arch("plantas.csv");
-    if (!arch.is_open()) return;
-
-    arch << "nombre,especie,lugar,luz,foto,agua,dias\n";
-    for (int i = 0; i < cantidad; i++) {
-        arch << lista[i]->getNombre() << ","
-             << lista[i]->getEspecie() << ","
-             << lista[i]->getLugar() << ","
-             << lista[i]->getLuz() << ","
-             << lista[i]->getFoto() << ","
-             << lista[i]->getAgua() << ","
-             << lista[i]->getDias() << "\n";
-    }
-    arch.close();
-}
-
-void GestorInventario::cargarCSV() {
-    ifstream arch("plantas.csv");
-    if (!arch.is_open()) return;
-
-    borrarMemoria();
-    diasTotales = 0;
+bool GestorInventario::cargarDesdeArchivo(const std::string& ruta) {
+    ifstream archivo(ruta);
+    if (!archivo.is_open()) return false;
 
     string linea;
-    getline(arch, linea); // saltar
-
-    while (getline(arch, linea)) {
-        if (linea == "") continue;
+    while (getline(archivo, linea)) {
+        if (linea.empty()) continue;
 
         stringstream ss(linea);
-        string nom, esp, lug, l, f, sAgua, sDias;
+        string nombre, especie, humStr, umbStr, oriStr, luzStr, distStr, rutaImg;
 
-        getline(ss, nom, ',');
-        getline(ss, esp, ',');
-        getline(ss, lug, ',');
-        getline(ss, l, ',');
-        getline(ss, f, ',');
-        getline(ss, sAgua, ',');
-        getline(ss, sDias, ',');
+        getline(ss, nombre, '|');
+        getline(ss, especie, '|');
+        getline(ss, humStr, '|');
+        getline(ss, umbStr, '|');
+        getline(ss, oriStr, '|');
+        getline(ss, luzStr, '|');
+        getline(ss, distStr, '|');
+        getline(ss, rutaImg);
 
-        if (nom != "") {
-            float ag = 100;
-            int d = 0;
-            if (sAgua != "") ag = stof(sAgua);
-            if (sDias != "") d = stoi(sDias);
+        float humedad = stof(humStr);
+        float umbral = stof(umbStr);
+        OrientacionVentana ori = static_cast<OrientacionVentana>(stoi(oriStr));
+        float luz = stof(luzStr);
+        float dist = stof(distStr);
 
-            Planta* nueva = new Planta(nom, esp, lug, l, f, ag, d);
-            agregar(nueva, false);
-
-            if (d > diasTotales) {
-                diasTotales = d;
-            }
-        }
+        agregarPlanta(new Planta(nombre, especie, humedad, umbral, ori, luz, dist, rutaImg));
     }
-    arch.close();
-}
-
-void GestorInventario::anotarHistorial(string accion, string detalle) {
-    ofstream arch("historial.csv", ios::app);
-    if (!arch.is_open()) return;
-
-    arch << "Dia " << diasTotales << " | " << accion << " | " << detalle << "\n";
-    arch.close();
-}
-
-void GestorInventario::verHistorial() {
-    ifstream arch("historial.csv");
-    if (!arch.is_open()) {
-        cout << "No hay historial todavia." << endl;
-        return;
-    }
-
-    cout << "\n--- Historial ---" << endl;
-    string linea;
-    int cont = 0;
-    while (getline(arch, linea)) {
-        if (linea != "") {
-            cout << linea << endl;
-            cont++;
-        }
-    }
-    if (cont == 0) {
-        cout << "El historial esta vacio." << endl;
-    }
-    arch.close();
+    archivo.close();
+    return true;
 }
