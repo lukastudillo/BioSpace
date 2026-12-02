@@ -1,40 +1,36 @@
 #ifndef GESTOR_INVENTARIO_H
 #define GESTOR_INVENTARIO_H
+
 #include "planta.h"
 #include <string>
 
-using namespace std;
-
 class GestorInventario {
+private:
+    Planta** plantas;
+    int capacidad;
+    int cantidad;
+
+    void redimensionar();
+
 public:
-    GestorInventario();
+    GestorInventario(int capacidadInicial = 5);
     ~GestorInventario();
 
-    void agregar(Planta* p, bool guardar = true);
-    void eliminar(int pos);
-    Planta* obtener(int pos);
-    int getCantidad();
+    bool agregarPlanta(Planta* nuevaPlanta);
+    bool eliminarPlanta(int indice);
+    Planta* obtenerPlanta(int indice) const;
+    int getCantidad() const;
+    int getCapacidad() const;
 
-    void mostrarTodo();
-    void buscar(string texto);
-    void avanzarTiempo(int d);
-    void regarUna(int pos);
-    void regarTodas();
-    void cambiarFoto(int pos, string nuevaFoto);
+    bool modificarHorasLuzPlanta(int indice, float nuevasHoras);
+    bool modificarDistanciaPlanta(int indice, float nuevaDistancia);
 
-    void guardarCSV();
-    void cargarCSV();
-    void anotarHistorial(string accion, string detalle);
-    void verHistorial();
-
-private:
-    Planta** lista;
-    int maxPlantas;
-    int cantidad;
-    int diasTotales;
-
-    void agrandarLista();
-    void borrarMemoria();
+    void mostrarInventario() const;
+    void simularPasoTiempoTodos(float dias, float factorClima = 1.0f);
+    void regarPlanta(int indice);
+    void regarTodo();
+    bool guardarEnArchivo(const std::string& ruta) const;
+    bool cargarDesdeArchivo(const std::string& ruta);
 };
 
 #endif // GESTOR_INVENTARIO_H
