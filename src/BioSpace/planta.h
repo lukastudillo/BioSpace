@@ -1,51 +1,49 @@
 #ifndef PLANTA_H
 #define PLANTA_H
+
 #include <string>
 
-using namespace std;
-
-class Planta {
-public:
-    Planta(string n,
-           string esp,
-           string lug,
-           string l,
-           string f,
-           float ag = 100,
-           int d = 0);
-
-    string getNombre();
-    string getEspecie();
-    string getLugar();
-    string getLuz();
-    string getFoto();
-    float getAgua();
-    float getMinimo();
-    int getDias();
-
-    void setFoto(string nuevaFoto);
-    void setAgua(float nuevoNivel);
-
-    bool faltaAgua();
-    void pasarDias(int d);
-    void regar();
-    void mostrarLinea(int num);
-    void mostrarInfo();
-
-private:
-    string nombre;
-    string especie;
-    string lugar;
-    string luz;
-    string luzIdeal;
-    string foto;
-    float agua;
-    float minimo;
-    float gastoDiario;
-    int dias;
-
-    void datosPorEspecie();
-    float factorLuz();
+enum class OrientacionVentana {
+    NORTE,
+    OESTE,
+    ESTE,
+    SUR
 };
 
-#endif //PLATA_H
+class Planta {
+private:
+    std::string nombre;
+    std::string especie;
+    float nivelHumedad;
+    float umbralCritico;
+    OrientacionVentana orientacion;
+    float horasLuzDiarias;
+    float distanciaVentana;
+    std::string rutaImagen;
+    float obtenerFactorIntensidad() const;
+    float obtenerFactorDistancia() const;
+
+public:
+    Planta(std::string _nombre, std::string _especie, float _humedadInicial,
+           float _umbralCritico, OrientacionVentana _orientacion,
+           float _horasLuz, float _distanciaVentana = 0.0f,
+           std::string _rutaImagen = "");
+    std::string getRutaImagen() const;
+    void setRutaImagen(const std::string& nuevaRuta);
+    std::string getNombre() const;
+    std::string getEspecie() const;
+    float getNivelHumedad() const;
+    float getUmbralCritico() const;
+    float getHorasLuz() const;
+    float getDistanciaVentana() const;
+    OrientacionVentana getOrientacion() const;
+    bool necesitaRiego() const;
+
+    void setHorasLuz(float nuevasHoras);
+    void setDistanciaVentana(float nuevaDistancia);
+
+    void simularPasoTiempo(float dias, float factorClima = 1.0f);
+    void regar();
+};
+
+#endif // PLANTA_H
